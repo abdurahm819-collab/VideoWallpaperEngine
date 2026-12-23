@@ -58,7 +58,7 @@ class VideoPlaybackService : Service() {
         override fun setVideoUri(uri: String) {
             enforceCaller()
             mainHandler.post {
-                selectedUri = uri
+                this@VideoPlaybackService.selectedUri = uri
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_URI, uri).apply()
                 ensurePlayer().apply {
                     setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
@@ -78,7 +78,7 @@ class VideoPlaybackService : Service() {
 
         override fun getSelectedUri(): String? {
             enforceCaller()
-            return selectedUri
+            return this@VideoPlaybackService.selectedUri
         }
     }
 

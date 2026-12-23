@@ -15,18 +15,25 @@ import androidx.media3.exoplayer.ExoPlayer
 /** Plays a selected video into the host launcher's Surface. */
 class VideoPlaybackService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var selectedUri: String? = null
     private var player: ExoPlayer? = null
-    private var selectedUri: String? = null
     private var playbackEnabled = false
     private var attachedSurface: Surface? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        selectedUri = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_URI, null)
+    }
+
     private fun isAllowedCaller(): Boolean {
         val packages = packageManager.getPackagesForUid(Binder.getCallingUid()) ?: return false
-        return packages.any { it == "app.lawnchair" || it.startsWith("app.lawnchair.") }
+        return packages.any {
+            it == packageName || it == "app.lawnchair" || it.startsWith("app.lawnchair.")
+        }
     }
 
     private fun enforceCaller() {
-        check(isAllowedCaller()) { "Only Lawnchair may control this service" }
+        check(isAllowedCaller()) { "Only this app or Lawnchair may control this service" }
     }
 
     private val binder = object : IVideoWallpaperEngine.Stub() {
@@ -52,6 +59,7 @@ class VideoPlaybackService : Service() {
             enforceCaller()
             mainHandler.post {
                 selectedUri = uri
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(KEY_URI, uri).apply()
                 ensurePlayer().apply {
                     setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
                     prepare()
@@ -74,11 +82,15 @@ class VideoPlaybackService : Service() {
         }
     }
 
-    private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this).build().also {
-        it.repeatMode = Player.REPEAT_MODE_ONE
-        it.volume = 0f
-        it.playWhenReady = false
-        player = it
+    private fun ensurePlayer(): ExoPlayer = player ?: ExoPlayer.Builder(this).build().also { exo ->
+        exo.repeatMode = Player.REPEAT_MODE_ONE
+        exo.volume = 0f
+        exo.playWhenReady = false
+        selectedUri?.let {
+            exo.setMediaItem(MediaItem.fromUri(Uri.parse(it)))
+            exo.prepare()
+        }
+        player = exo
     }
 
     private fun updatePlayback() {
@@ -96,5 +108,10 @@ class VideoPlaybackService : Service() {
         player = null
         attachedSurface = null
         super.onDestroy()
+    }
+
+    companion object {
+        private const val PREFS = "video_wallpaper"
+        private const val KEY_URI = "selected_uri"
     }
 }

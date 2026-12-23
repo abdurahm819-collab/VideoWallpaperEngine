@@ -129,7 +129,7 @@ class VideoPlaybackService : Service() {
         if (!playbackEnabled || attachedSurface?.isValid != true || selectedUri == null) return
         retryRunnable?.let(mainHandler::removeCallbacks)
         retryAttempt = (retryAttempt + 1).coerceAtMost(5)
-        val delay = (1_000L shl (retryAttempt - 1)).coerceAtMost(30_000L)
+        val delay = (1_000L * (1L shl (retryAttempt - 1)).coerceAtMost(30_000L)
         val retry = Runnable {
             val exo = player ?: return@Runnable
             if (!playbackEnabled || attachedSurface?.isValid != true) return@Runnable
